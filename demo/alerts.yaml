@@ -6,3 +6,9 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: Envoy let calls through that the classification filter did not log.
+      # The filter writes its line after the call is over, so Envoy cannot count a line that got lost in a crash.
+      - alert: ClassificationFilterStopped
+        expr: increase(envoy_cluster_upstream_cx_destroy_remote{envoy_cluster_name="filter"}[1m]) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: The classification filter stopped or restarted. Its last calls may not be logged.

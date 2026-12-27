@@ -202,6 +202,25 @@ func TestDoesNotPrintAnUnknownRoute(t *testing.T) {
 	contains(t, line, `"method":"OTHER"`, `"route":"unmatched"`, `"bodyBytes":33`)
 }
 
+func TestRefusesTooManyExchangesAtOnce(t *testing.T) {
+	e := start(t)
+	open := make([]extprocv3.ExternalProcessor_ProcessClient, maxExchanges)
+	for i := range open {
+		open[i] = e.send(t.Context(), post("application/json"))
+	}
+	refused, err := e.client.Process(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := refused.Recv(); status.Code(err) != codes.ResourceExhausted {
+		t.Errorf("err = %v", err)
+	}
+	open[0].CloseSend()
+	e.line()
+	open[0].Recv() // returns once the slot is free
+	e.exchange(post("application/json"))
+}
+
 func TestAnUnknownMessageFailsAtOnce(t *testing.T) {
 	stream, err := start(t).client.Process(t.Context())
 	if err != nil {

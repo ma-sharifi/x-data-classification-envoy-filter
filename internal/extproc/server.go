@@ -1,6 +1,7 @@
 package extproc
 
 import (
+	"sync/atomic"
 	"time"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
@@ -14,9 +15,18 @@ import (
 type Server struct {
 	extprocv3.UnimplementedExternalProcessorServer
 	Logger *Logger
+	active atomic.Int64
 }
 
+// maxExchanges bounds the memory for exchanges in progress, each of which can hold two bodies of maxBody.
+// Envoy lets the calls above it through and counts them as not logged.
+const maxExchanges = 1000
+
 func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error {
+	defer s.active.Add(-1)
+	if s.active.Add(1) > maxExchanges {
+		return status.Error(codes.ResourceExhausted, "too many exchanges in progress")
+	}
 	x := &exchange{startedAt: time.Now()}
 	defer s.Logger.log(x)
 	for {

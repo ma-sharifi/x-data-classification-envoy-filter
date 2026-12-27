@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
@@ -89,7 +90,7 @@ func readConfig(file string) (config, error) {
 }
 
 // writeLine stops the filter if the log cannot be written: such a filter is as good as down. Envoy then
-// counts every call it lets through, which raises the alert.
+// sees the connection close and counts every call it lets through; both raise an alert.
 func writeLine(line []byte) {
 	if _, err := os.Stdout.Write(line); err != nil {
 		log.Fatal("cannot write the log, stopping: ", err)
@@ -97,7 +98,7 @@ func writeLine(line []byte) {
 }
 
 func tokenSecret() []byte {
-	if secret := os.Getenv("TOKEN_SECRET"); secret != "" {
+	if secret := strings.TrimSpace(os.Getenv("TOKEN_SECRET")); secret != "" {
 		return []byte(secret)
 	}
 	log.Println("TOKEN_SECRET is not set: tokens will change on every restart")

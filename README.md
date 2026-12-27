@@ -72,7 +72,7 @@ go build -o filter . && TOKEN_SECRET=change-me ./filter demo/filter.yaml
 | `go test ./...` | Runs the unit tests; needs Go 1.27+ |
 | `demo/e2e.sh` | Sends sensitive values through Envoy in every position and checks that none is logged; stops the filter and checks that calls continue, the alert fires, and logging resumes afterwards. Needs curl and jq, and removes the demo containers when done |
 
-Prometheus runs on `localhost:9090`; the alert is `ExchangesNotLogged`.
+Prometheus runs on `localhost:9090`; the alerts are `ExchangesNotLogged` and `ClassificationFilterStopped`.
 
 ## What gets logged
 
@@ -107,8 +107,11 @@ typed an email address into an `id`.
 ## When the filter is down
 
 Envoy lets the call through without a log line (`failure_mode_allow`) and counts it, which raises the alert.
-A filter that can no longer write its log stops itself, so that raises the alert too. The same happens if
-the filter takes longer than `message_timeout` (0.5 s) to answer.
+The same happens if the
+filter takes longer than `message_timeout` (0.5 s) to answer, or has more than 1,000 calls in progress.
+
+A filter that can no longer write its log stops itself. A second alert, `ClassificationFilterStopped`, fires
+whenever Envoy loses its connection to the filter, because the last calls before that may not be logged.
 
 ## Limits
 
