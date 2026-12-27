@@ -1,12 +1,13 @@
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /build
-COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
-COPY src/main src/main
-RUN mvn -B -q package
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /filter .
 
-FROM eclipse-temurin:21-jre
-COPY --from=build /build/target/filter.jar /filter.jar
+# Alpine rather than scratch, for the "nc" in the health check of compose.yaml.
+FROM alpine:3.23
+COPY --from=build /filter /filter
 USER 1000
-ENTRYPOINT ["java", "-jar", "/filter.jar"]
+ENTRYPOINT ["/filter"]
 CMD ["/config/filter.yaml"]

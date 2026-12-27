@@ -5,7 +5,10 @@ Logs every request and response that passes through Envoy, redacted by the
 your OpenAPI document. The application needs no change, and the traffic is never modified.
 
 This is a proof of concept. It carries the design of [x-log-policy](https://github.com/ma-sharifi/x-log-policy)
-over to the registered OpenAPI extension, and moves it out of the application.
+over to the registered OpenAPI extension, and moves it out of the application: the filter is a separate Go
+program that Envoy calls through its
+[external processing](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_proc_filter)
+filter. It works with any application, whatever its language.
 
 ```
 Bruno ──► Envoy ──────────────► service      POST /v1/messages
@@ -49,14 +52,25 @@ In [Bruno](https://www.usebruno.com), open the collection `demo/bruno`, select t
 Bruno shows the real response, the log shows the redacted one, and the message id links the two. After changing
 `demo/messages-api.yaml` or `demo/filter.yaml`, run `docker compose restart filter`.
 
-Envoy is a sidecar: the service and the filter share its network namespace and listen on loopback, so nothing
-reaches the service except through Envoy. If the Envoy container is restarted on its own, the other two lose that
-namespace; run `docker compose up -d --force-recreate --wait`.
+### Next to Envoy, but independent
+
+The service and the filter share Envoy's network namespace and listen on loopback, so nothing reaches the service
+except through Envoy. The filter is its own process in its own container. It can stop, crash or be replaced while
+Envoy and the service keep running, and logging resumes when it is back.
+
+The other way round does not hold in Docker: if the Envoy container is restarted, the other two lose the shared
+namespace. Run `docker compose up -d --force-recreate --wait` then.
+
+The filter needs no container either. It is one static binary; `listen` in the config file sets its address:
+
+```bash
+go build -o filter . && TOKEN_SECRET=change-me ./filter demo/filter.yaml
+```
 
 | Command | What it does |
 | --- | --- |
-| `mvn package` | Runs the unit tests; needs JDK 17+ and Maven |
-| `demo/e2e.sh` | Sends sensitive values through Envoy in every position and checks that none is logged; stops the filter and checks that calls continue and the alert fires. Needs curl and jq, and removes the demo containers when done |
+| `go test ./...` | Runs the unit tests; needs Go 1.27+ |
+| `demo/e2e.sh` | Sends sensitive values through Envoy in every position and checks that none is logged; stops the filter and checks that calls continue, the alert fires, and logging resumes afterwards. Needs curl and jq, and removes the demo containers when done |
 
 Prometheus runs on `localhost:9090`; the alert is `ExchangesNotLogged`.
 
@@ -75,7 +89,7 @@ The first rule that applies decides:
 | --- | --- |
 | `full` | `***` |
 | `partial` | Four characters kept (`last-4` or `first-4`); values of four or fewer are fully masked |
-| `regex` | The replacement; fully masked if the pattern does not match |
+| `regex` | The replacement; fully masked if the pattern does not match. [Go syntax](https://pkg.go.dev/regexp/syntax): no lookaheads or backreferences, a pattern that has them counts as invalid |
 | `hash` | `sha256:` and 16 hex digits. Not keyed, so guessable for short values: prefer `tokenize` for those |
 | `tokenize` | `tok_` and 16 hex digits of an HMAC keyed with `TOKEN_SECRET`; the same value gives the same token |
 | `remove` | The field is left out |
@@ -94,8 +108,7 @@ typed an email address into an `id`.
 
 Envoy lets the call through without a log line (`failure_mode_allow`) and counts it, which raises the alert.
 A filter that can no longer write its log stops itself, so that raises the alert too. The same happens if
-the filter takes longer than `message_timeout` (0.5 s) to answer, which can affect a few
-calls right after a cold start.
+the filter takes longer than `message_timeout` (0.5 s) to answer.
 
 ## Limits
 

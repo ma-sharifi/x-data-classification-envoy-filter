@@ -1,6 +1,5 @@
 # Loopback only: Envoy runs in the same network namespace.
-host: 127.0.0.1
-port: 9000
+listen: 127.0.0.1:9000
 openapi: messages-api.yaml
 
 # Values that may be logged as they are. Everything else is masked, and a classification always wins.

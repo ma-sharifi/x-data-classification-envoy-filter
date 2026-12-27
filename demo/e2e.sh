@@ -61,4 +61,16 @@ for _ in $(seq 60); do
 done
 [ "${firing:-}" ] || fail "no alert"
 pass "the ExchangesNotLogged alert fires"
+
+before=$(docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q envoy)")
+docker compose up -d --no-deps --no-recreate --wait filter >/dev/null 2>&1 || fail "the filter does not start again"
+logged=""
+for _ in $(seq 20); do
+  id=$(call $url -H "$json" -d "$body" | jq -r .id)
+  sleep 0.5
+  docker compose logs filter 2>/dev/null | grep -q "$id" && logged=1 && break
+done
+[ "$logged" ] || fail "calls are not logged after the filter came back"
+[ "$(docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q envoy)")" = "$before" ] || fail "Envoy restarted"
+pass "the filter comes back on its own and logging resumes, without touching Envoy"
 echo "PASS"

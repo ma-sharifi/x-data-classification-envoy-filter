@@ -1,5 +1,6 @@
 # The first three containers act as one pod: the service and the filter share Envoy's network namespace and
-# listen on loopback, so the service can only be reached through Envoy.
+# listen on loopback, so the service can only be reached through Envoy. The filter is a process of its own:
+# it can stop, restart or be replaced while Envoy and the service keep running.
 #
 #   Bruno ──► localhost:10000 Envoy ──► 127.0.0.1:8080 service
 #                              └─ ext_proc ─► 127.0.0.1:9000 filter ──► log
@@ -12,14 +13,16 @@ services:
     image: eclipse-temurin:21-jdk
     network_mode: service:envoy
     depends_on: [envoy]
-    command: ["java", "/service/MessageService.java"]
+    # Without nodelay, the JDK HTTP server adds 40 ms to every response.
+    command: ["java", "-Dsun.net.httpserver.nodelay=true", "/service/MessageService.java"]
     volumes: ["./demo/service:/service:ro"]
-    healthcheck: &listens
+    healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
       interval: 1s
       retries: 60
   filter:
     build: .
+    restart: unless-stopped
     network_mode: service:envoy
     depends_on: [envoy]
     environment:
@@ -28,8 +31,9 @@ services:
       - ./demo/filter.yaml:/config/filter.yaml:ro
       - ./demo/messages-api.yaml:/config/messages-api.yaml:ro
     healthcheck:
-      <<: *listens
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000"]
+      test: ["CMD", "nc", "-z", "127.0.0.1", "9000"]
+      interval: 1s
+      retries: 60
 
   prometheus:
     image: prom/prometheus:v3.5.0

@@ -1,4 +1,4 @@
-target/
+/filter
 .idea/
 *.iml
 .DS_Store
