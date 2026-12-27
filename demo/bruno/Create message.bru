@@ -1,0 +1,66 @@
+meta {
+  name: Create message
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/messages
+  body: json
+  auth: bearer
+}
+
+headers {
+  X-Caller-Id: ada.lovelace
+}
+
+auth:bearer {
+  token: demo-bearer-token
+}
+
+body:json {
+  {
+    "channel": "EMAIL",
+    "priority": "HIGH",
+    "subject": "Your appointment",
+    "text": "Hi Alan, call me on +31 6 12345678 about your results.",
+    "sender": {
+      "fullName": "Ada Lovelace",
+      "email": "ada@example.com",
+      "phoneNumbers": ["+31612345678"],
+      "dateOfBirth": "1985-12-10",
+      "nationalId": "111222333",
+      "address": {
+        "street": "Hollandstraat 1",
+        "postalCode": "1012AB",
+        "city": "Amsterdam",
+        "country": "NL"
+      }
+    },
+    "recipient": {
+      "fullName": "Alan Turing",
+      "email": "alan@example.com",
+      "phoneNumbers": ["+31687654321", "+31201234567"],
+      "dateOfBirth": "1982-06-23",
+      "nationalId": "123456782"
+    },
+    "payment": {
+      "iban": "NL91ABNA0417164300",
+      "cardNumber": "4111111111111111",
+      "cvv": "737",
+      "amount": 49.95,
+      "currency": "EUR"
+    },
+    "medicalNote": "Allergic to penicillin",
+    "accessToken": "demo-access-token",
+    "deviceId": "6f1c2f4e-8f0b-4c57-9a55-0d3f3f6f1a10",
+    "ipAddress": "203.0.113.7"
+  }
+}
+
+tests {
+  test("returns the id of the new message", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().id).to.match(/^[0-9a-f-]{36}$/);
+  });
+}

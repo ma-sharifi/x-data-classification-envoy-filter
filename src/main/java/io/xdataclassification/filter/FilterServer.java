@@ -8,6 +8,7 @@ import io.xdataclassification.policy.ApiSpec;
 import io.xdataclassification.policy.Masker;
 import io.xdataclassification.policy.Redactor;
 
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.SecureRandom;
@@ -17,10 +18,12 @@ import java.util.List;
 public final class FilterServer {
 
     /**
+     * @param host    address to listen on; loopback when the filter is a sidecar of Envoy
      * @param openapi path of the OpenAPI document, relative to the config file
      * @param safe    values that may be logged as they are
      */
-    record Config(@JsonProperty(required = true) int port,
+    record Config(@JsonProperty(required = true) String host,
+                  @JsonProperty(required = true) int port,
                   @JsonProperty(required = true) String openapi,
                   @JsonProperty(required = true) List<String> safe) {
     }
@@ -36,7 +39,7 @@ public final class FilterServer {
 
         Redactor redactor = new Redactor(spec, new Masker(tokenSecret()), config.safe());
         ExchangeLogger logger = new ExchangeLogger(spec, redactor, FilterServer::print);
-        Server server = NettyServerBuilder.forPort(config.port())
+        Server server = NettyServerBuilder.forAddress(new InetSocketAddress(config.host(), config.port()))
                 .addService(new ExtProcService(logger))
                 .build()
                 .start();

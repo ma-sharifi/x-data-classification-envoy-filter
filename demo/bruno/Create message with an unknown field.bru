@@ -1,0 +1,30 @@
+meta {
+  name: Create message with an unknown field
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/messages
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "channel": "SMS",
+    "passportNumber": "NXR7K1P84"
+  }
+}
+
+docs {
+  passportNumber is not in the OpenAPI document. The service still receives it; the log only counts it as
+  "_undeclared", because nobody has decided how it may be logged.
+}
+
+tests {
+  test("returns the id of the new message", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().id).to.match(/^[0-9a-f-]{36}$/);
+  });
+}

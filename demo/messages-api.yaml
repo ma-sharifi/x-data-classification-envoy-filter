@@ -1,0 +1,155 @@
+openapi: 3.0.3
+info:
+  title: Messages API
+  version: 1.0.0
+  description: |
+    The service receives and returns real data. x-data-classification decides what the log shows.
+    A field without a classification is masked, unless demo/filter.yaml puts it on the safe list.
+paths:
+  /v1/messages:
+    post:
+      operationId: createMessage
+      parameters:
+        - name: X-Caller-Id
+          in: header
+          schema:
+            type: string
+            x-data-classification: { category: PII, masking: { strategy: tokenize } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Message' }
+      responses:
+        "201":
+          description: The message was created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageCreated' }
+
+components:
+  schemas:
+    MessageCreated:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+
+    Message:
+      type: object
+      properties:
+        channel: { type: string, enum: [EMAIL, SMS, PUSH] }
+        priority: { type: string, enum: [LOW, NORMAL, HIGH] }
+        subject:
+          type: string
+          description: Not classified and not on the safe list, so it is masked by default.
+        text:
+          type: string
+          description: Free text can contain anything, so it never reaches the log.
+          x-data-classification:
+            category: PII
+            sensitivity: restricted
+            masking: { strategy: remove }
+        sender: { $ref: '#/components/schemas/Person' }
+        recipient: { $ref: '#/components/schemas/Person' }
+        payment: { $ref: '#/components/schemas/Payment' }
+        medicalNote:
+          type: string
+          x-data-classification:
+            category: health
+            sensitivity: restricted
+            masking: { strategy: remove }
+        accessToken:
+          type: string
+          x-data-classification:
+            category: credential
+            sensitivity: restricted
+            masking: { strategy: remove }
+        deviceId:
+          type: string
+          format: uuid
+          description: Random, so an unkeyed hash cannot be guessed back.
+          x-data-classification:
+            category: PII
+            masking: { strategy: hash }
+        ipAddress:
+          type: string
+          x-data-classification:
+            category: PII
+            masking: { strategy: tokenize }
+
+    Person:
+      type: object
+      properties:
+        fullName:
+          type: string
+          x-data-classification:
+            category: PII
+            masking: { strategy: full }
+        email:
+          type: string
+          x-data-classification:
+            category: contact
+            masking:
+              strategy: regex
+              pattern: "^(.).*(@.*)$"
+              replacement: "$1***$2"
+        phoneNumbers:
+          type: array
+          items:
+            type: string
+            x-data-classification:
+              category: contact
+              masking: { strategy: tokenize }
+        dateOfBirth:
+          type: string
+          format: date
+          x-data-classification:
+            category: PII
+            masking: { strategy: full }
+        nationalId:
+          type: string
+          x-data-classification:
+            category: government-id
+            sensitivity: restricted
+            masking: { strategy: full }
+        address: { $ref: '#/components/schemas/Address' }
+
+    Address:
+      type: object
+      properties:
+        street:
+          type: string
+          x-data-classification:
+            category: contact
+            masking: { strategy: full }
+        postalCode:
+          type: string
+          x-data-classification:
+            category: contact
+            masking: { strategy: partial, keep: first-4 }
+        city: { type: string }
+        country: { type: string }
+
+    Payment:
+      type: object
+      properties:
+        iban:
+          type: string
+          x-data-classification:
+            category: financial
+            sensitivity: restricted
+            masking: { strategy: partial, keep: last-4 }
+        cardNumber:
+          type: string
+          x-data-classification:
+            category: financial
+            sensitivity: restricted
+            masking: { strategy: partial, keep: last-4 }
+        cvv:
+          type: string
+          x-data-classification:
+            category: secret
+            sensitivity: restricted
+            masking: { strategy: remove }
+        amount: { type: number }
+        currency: { type: string }

@@ -41,7 +41,7 @@ class ExtProcServiceTest {
 
     @BeforeEach
     void start() throws Exception {
-        ApiSpec spec = ApiSpec.load(Path.of("demo/customer-api.yaml"));
+        ApiSpec spec = ApiSpec.load(Path.of("src/test/resources/customer-api.yaml"));
         Redactor redactor = new Redactor(spec, new Masker("secret".getBytes()), List.of("Customer.id"));
         String name = InProcessServerBuilder.generateName();
         server = InProcessServerBuilder.forName(name)

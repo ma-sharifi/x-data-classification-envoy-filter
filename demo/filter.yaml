@@ -1,11 +1,15 @@
+# Loopback only: Envoy runs in the same network namespace.
+host: 127.0.0.1
 port: 9000
-openapi: customer-api.yaml
+openapi: messages-api.yaml
 
 # Values that may be logged as they are. Everything else is masked, and a classification always wins.
 #   Schema.property, path:name, query:name, cookie:name, header:name
 safe:
-  - Customer.id
+  - MessageCreated.id
+  - Message.channel
+  - Message.priority
   - Address.city
-  - path:customerId
-  - query:limit
+  - Address.country
+  - Payment.currency
   - header:x-request-id

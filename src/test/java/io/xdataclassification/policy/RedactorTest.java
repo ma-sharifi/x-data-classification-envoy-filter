@@ -18,7 +18,7 @@ class RedactorTest {
     private static final String JSON = "application/json; charset=utf-8";
 
     private final ObjectMapper json = new ObjectMapper();
-    private final ApiSpec customers = load("demo/customer-api.yaml");
+    private final ApiSpec customers = load("src/test/resources/customer-api.yaml");
     private final ApiSpec tricky = load("src/test/resources/tricky-api.yaml");
 
     @Test

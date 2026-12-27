@@ -1,2 +1,3 @@
 *
-!target/filter.jar
+!pom.xml
+!src/main

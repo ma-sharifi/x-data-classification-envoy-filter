@@ -8,44 +8,55 @@ This is a proof of concept. It carries the design of [x-log-policy](https://gith
 over to the registered OpenAPI extension, and moves it out of the application.
 
 ```
-caller ──► Envoy ──────────────► application
-             │ ext_proc (gRPC)
-             ▼
-           filter ──► one JSON line per call on stdout
+Bruno ──► Envoy ──────────────► service      POST /v1/messages
+            │ ext_proc (gRPC)
+            ▼
+          filter ──► one JSON line per call on stdout
 ```
+
+A field in [`demo/messages-api.yaml`](demo/messages-api.yaml), and what the log shows of it:
 
 ```yaml
 email:
   type: string
   x-data-classification:
     category: contact
-    masking: { strategy: regex, pattern: "(^.).*(@.*)$", replacement: "$1***$2" }
+    masking: { strategy: regex, pattern: "^(.).*(@.*)$", replacement: "$1***$2" }
 ```
 
 ```json
-{"method":"POST","route":"/customers","operation":"createCustomer","status":201,"durationMs":5,"complete":true,
- "request":{"headers":{"x-caller-email":"tok_8695ad43ec6bb4cb","_undeclared":5},
-            "body":{"id":"c-42","email":"a***@example.com","cardNumber":"************1234","ssn":"***"}},
- "response":{"…":"…"}}
+{"method":"POST","route":"/v1/messages","operation":"createMessage","status":201,"durationMs":7,"complete":true,
+ "request":{"headers":{"x-caller-id":"tok_06d915730d8ca093","_undeclared":7},
+            "body":{"channel":"EMAIL","subject":"***","sender":{"fullName":"***","email":"a***@example.com"},
+                    "payment":{"cardNumber":"************1111","amount":"***","currency":"EUR"}}},
+ "response":{"headers":{"_undeclared":4},"body":{"id":"98dad5bd-ea75-4bfe-8926-439a257dde5d"}}}
 ```
 
 ## Run it
 
-Needs JDK 17+, Maven and Docker.
+Needs Docker only.
 
 ```bash
-mvn package
-docker compose up -d --build
-curl localhost:10000/customers -H 'Content-Type: application/json' \
-  -d '{"id":"c-42","email":"ada@example.com","cardNumber":"4111111111111234","ssn":"123-45-6789"}'
-docker compose logs filter
+docker compose up -d --build --wait
+docker compose logs -f filter
 ```
+
+In [Bruno](https://www.usebruno.com), open the collection `demo/bruno`, select the environment `Local` and send:
+
+- **Create message**: every sensitive field, covering all six masking strategies.
+- **Create message with an unknown field**: a field that is not in the OpenAPI document is only counted.
+
+Bruno shows the real response, the log shows the redacted one, and the message id links the two. After changing
+`demo/messages-api.yaml` or `demo/filter.yaml`, run `docker compose restart filter`.
+
+Envoy is a sidecar: the service and the filter share its network namespace and listen on loopback, so nothing
+reaches the service except through Envoy. If the Envoy container is restarted on its own, the other two lose that
+namespace; run `docker compose up -d --force-recreate --wait`.
 
 | Command | What it does |
 | --- | --- |
-| `mvn package` | Builds the filter and runs the unit tests |
-| `demo/e2e.sh` | Sends sensitive values through a real Envoy in every position and checks that none is logged; stops the filter and checks that calls continue and the alert fires |
-| `demo/latency.sh` | Compares latency with and without the filter |
+| `mvn package` | Runs the unit tests; needs JDK 17+ and Maven |
+| `demo/e2e.sh` | Sends sensitive values through Envoy in every position and checks that none is logged; stops the filter and checks that calls continue and the alert fires. Needs curl and jq, and removes the demo containers when done |
 
 Prometheus runs on `localhost:9090`; the alert is `ExchangesNotLogged`.
 
@@ -94,7 +105,9 @@ calls right after a cold start.
 - Compressed bodies are not unpacked.
 - Do not turn on debug logging for gRPC in the filter or for `ext_proc` and `http` in Envoy where real data
   flows: those logs contain raw traffic.
-- The connection between Envoy and the filter is plain text in this demo. Use TLS if it leaves the host.
+- The connection between Envoy and the filter is plain text, over loopback. Use TLS if you separate them.
+- `partial` and `tokenize` still let someone link log lines about the same person. Use `remove` or `full` where
+  nobody needs that link.
 
 ## Branches
 
