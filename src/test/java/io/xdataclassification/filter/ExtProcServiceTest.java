@@ -35,6 +35,7 @@ class ExtProcServiceTest {
 
     private final BlockingQueue<String> lines = new LinkedBlockingQueue<>();
     private final BlockingQueue<ProcessingResponse> replies = new LinkedBlockingQueue<>();
+    private final BlockingQueue<Throwable> failures = new LinkedBlockingQueue<>();
     private Server server;
     private ManagedChannel channel;
 
@@ -109,6 +110,12 @@ class ExtProcServiceTest {
     }
 
     @Test
+    void anUnknownMessageFailsAtOnce() throws Exception {
+        open().onNext(ProcessingRequest.getDefaultInstance());
+        assertThat(failures.poll(5, TimeUnit.SECONDS)).isNotNull();
+    }
+
+    @Test
     void anUnknownRouteIsNotPrinted() throws Exception {
         StreamObserver<ProcessingRequest> envoy = open();
         envoy.onNext(requestHeaders("ADA", "/ssn/123-45-6789?a=123-45-6789", "application/json"));
@@ -140,6 +147,7 @@ class ExtProcServiceTest {
 
             @Override
             public void onError(Throwable failure) {
+                failures.add(failure);
             }
 
             @Override

@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 
 import java.io.IOException;
-import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -50,7 +49,7 @@ public final class ApiSpec {
     private final List<String> problems = new ArrayList<>();
     private final Map<JsonNode, Masking> maskings = new IdentityHashMap<>();
     private final List<Operation> operations = new ArrayList<>();
-    private final List<String> basePaths = new ArrayList<>();
+    private final List<Pattern> basePaths = new ArrayList<>();
 
     private ApiSpec(JsonNode root) {
         this.root = root;
@@ -76,11 +75,12 @@ public final class ApiSpec {
 
     /** @param rawPath the request path, without the query string and still percent-encoded */
     public Optional<Match> match(String method, String rawPath) {
-        for (String basePath : basePaths.isEmpty() ? List.of("") : basePaths) {
-            if (!rawPath.startsWith(basePath)) {
+        for (Pattern basePath : basePaths.isEmpty() ? List.of(basePath("")) : basePaths) {
+            Matcher base = basePath.matcher(rawPath);
+            if (!base.lookingAt()) {
                 continue;
             }
-            String path = rawPath.substring(basePath.length());
+            String path = rawPath.substring(base.end());
             for (Operation operation : operations) {
                 if (!operation.method().equalsIgnoreCase(method)) {
                     continue;
@@ -276,16 +276,7 @@ public final class ApiSpec {
 
     private void addOperations(String template, JsonNode pathItem) {
         List<String> names = new ArrayList<>();
-        StringBuilder regex = new StringBuilder();
-        Matcher matcher = TEMPLATE_PARAMETER.matcher(template);
-        int end = 0;
-        while (matcher.find()) {
-            regex.append(Pattern.quote(template.substring(end, matcher.start()))).append("([^/]+)");
-            names.add(matcher.group(1));
-            end = matcher.end();
-        }
-        regex.append(Pattern.quote(template.substring(end)));
-        Pattern pattern = Pattern.compile(regex.toString());
+        Pattern pattern = templatePattern(template, names);
 
         pathItem.fields().forEachRemaining(entry -> {
             if (METHODS.contains(entry.getKey())) {
@@ -296,13 +287,22 @@ public final class ApiSpec {
         });
     }
 
-    private static String basePath(String serverUrl) {
-        String path;
-        try {
-            path = URI.create(serverUrl).getPath();
-        } catch (IllegalArgumentException templated) {
-            return "";
+    /** Each {parameter} matches one path segment; its name is added to {@code names}. */
+    private static Pattern templatePattern(String template, List<String> names) {
+        StringBuilder regex = new StringBuilder();
+        Matcher matcher = TEMPLATE_PARAMETER.matcher(template);
+        int end = 0;
+        while (matcher.find()) {
+            regex.append(Pattern.quote(template.substring(end, matcher.start()))).append("([^/]+)");
+            names.add(matcher.group(1));
+            end = matcher.end();
         }
-        return path == null ? "" : path.replaceAll("/+$", "");
+        return Pattern.compile(regex.append(Pattern.quote(template.substring(end))).toString());
+    }
+
+    /** The path of a server URL. The URL may contain {variables}, so it is not always a valid URI. */
+    private static Pattern basePath(String serverUrl) {
+        String path = serverUrl.replaceFirst("^(?:[^/]*//)?[^/]*", "").replaceFirst("/+$", "");
+        return templatePattern(path, new ArrayList<>());
     }
 }

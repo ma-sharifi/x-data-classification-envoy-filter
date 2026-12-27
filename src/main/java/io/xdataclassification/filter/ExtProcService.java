@@ -6,6 +6,7 @@ import io.envoyproxy.envoy.service.ext_proc.v3.HeadersResponse;
 import io.envoyproxy.envoy.service.ext_proc.v3.ProcessingRequest;
 import io.envoyproxy.envoy.service.ext_proc.v3.ProcessingResponse;
 import io.envoyproxy.envoy.service.ext_proc.v3.TrailersResponse;
+import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 
 /**
@@ -54,6 +55,8 @@ final class ExtProcService extends ExternalProcessorGrpc.ExternalProcessorImplBa
                         reply.setResponseTrailers(TrailersResponse.getDefaultInstance());
                     }
                     default -> {
+                        // Fail at once instead of letting Envoy wait for its message timeout.
+                        envoy.onError(Status.INVALID_ARGUMENT.asRuntimeException());
                         return;
                     }
                 }

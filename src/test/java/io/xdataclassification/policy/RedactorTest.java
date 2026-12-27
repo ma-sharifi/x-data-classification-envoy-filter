@@ -5,7 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.xdataclassification.policy.ApiSpec.Operation;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -106,6 +108,16 @@ class RedactorTest {
         assertThat(tricky.match("GET", "/v1/things/7").orElseThrow().pathValues()).containsEntry("id", "7");
         assertThat(tricky.match("GET", "/things/7")).isEmpty();
         assertThat(tricky.match("DELETE", "/v1/things/7")).isEmpty();
+    }
+
+    @Test
+    void serverUrlsMayContainVariables(@TempDir Path dir) throws Exception {
+        String document = Files.readString(Path.of("src/test/resources/tricky-api.yaml"));
+        for (String url : List.of("https://{region}.example.com/v1", "{baseUrl}/v1", "/v1", "https://a.com/{version}")) {
+            Path file = Files.writeString(dir.resolve("api.yaml"),
+                    document.replace("https://example.com/v1/", "'" + url + "'"));
+            assertThat(ApiSpec.load(file).match("GET", "/v1/things/7")).as(url).isPresent();
+        }
     }
 
     private String customer(String body, String... safe) throws Exception {

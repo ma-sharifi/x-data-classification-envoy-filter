@@ -82,7 +82,8 @@ typed an email address into an `id`.
 ## When the filter is down
 
 Envoy lets the call through without a log line (`failure_mode_allow`) and counts it, which raises the alert.
-The same happens if the filter takes longer than `message_timeout` (0.5 s) to answer, which can affect a few
+A filter that can no longer write its log stops itself, so that raises the alert too. The same happens if
+the filter takes longer than `message_timeout` (0.5 s) to answer, which can affect a few
 calls right after a cold start.
 
 ## Limits

@@ -35,7 +35,7 @@ public final class FilterServer {
         spec.problems().forEach(problem -> System.err.println("Invalid annotation, fully masked: " + problem));
 
         Redactor redactor = new Redactor(spec, new Masker(tokenSecret()), config.safe());
-        ExchangeLogger logger = new ExchangeLogger(spec, redactor, System.out::println);
+        ExchangeLogger logger = new ExchangeLogger(spec, redactor, FilterServer::print);
         Server server = NettyServerBuilder.forPort(config.port())
                 .addService(new ExtProcService(logger))
                 .build()
@@ -43,6 +43,18 @@ public final class FilterServer {
         Runtime.getRuntime().addShutdownHook(new Thread(server::shutdown));
         System.err.println("Listening on " + server.getPort());
         server.awaitTermination();
+    }
+
+    /**
+     * A filter that cannot write its log is as good as down, so it stops. Envoy then counts every call it
+     * lets through, which raises the alert.
+     */
+    private static void print(String line) {
+        System.out.println(line);
+        if (System.out.checkError()) {
+            System.err.println("Cannot write the log, stopping");
+            Runtime.getRuntime().halt(1);
+        }
     }
 
     private static byte[] tokenSecret() {
