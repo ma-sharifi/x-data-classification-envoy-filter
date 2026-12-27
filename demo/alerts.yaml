@@ -1,0 +1,8 @@
+groups:
+  - name: x-data-classification
+    rules:
+      - alert: ExchangesNotLogged
+        expr: increase(envoy_http_ext_proc_failure_mode_allowed[1m]) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: Envoy let calls through that the classification filter did not log.

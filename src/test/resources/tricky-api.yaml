@@ -1,0 +1,57 @@
+openapi: 3.1.0
+info: { title: Tricky, version: "1" }
+servers:
+  - url: https://example.com/v1/
+paths:
+  /things/{id}:
+    get:
+      operationId: getThing
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/NationalId' } }
+      responses:
+        2XX:
+          description: ok
+          headers:
+            X-Owner: { schema: { type: string, x-data-classification: { category: PII, masking: { strategy: full } } } }
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Dog' } }
+  /things/me:
+    get:
+      operationId: getMe
+      responses: { "200": { description: ok } }
+  /things:
+    post:
+      operationId: postThing
+      requestBody:
+        content:
+          application/x-www-form-urlencoded: { schema: { $ref: '#/components/schemas/Dog' } }
+          application/json: { schema: { $ref: '#/components/schemas/Dog' } }
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    NationalId:
+      type: string
+      x-data-classification: { category: government-id, masking: { strategy: full } }
+    Animal:
+      type: object
+      properties:
+        name: { type: string }
+        chip: { type: string }
+    Dog:
+      allOf:
+        - $ref: '#/components/schemas/Animal'
+        - type: object
+          properties:
+            chip: { type: string, x-data-classification: { category: PII, masking: { strategy: partial, keep: last-4 } } }
+            owner: { $ref: '#/components/schemas/NationalId' }
+            either:
+              oneOf:
+                - { type: string, x-data-classification: { category: PII, masking: { strategy: partial, keep: last-4 } } }
+                - { type: string, x-data-classification: { category: PII, masking: { strategy: remove } } }
+            vet:
+              type: object
+              x-data-classification: { category: health, masking: { strategy: partial, keep: last-4 } }
+              properties: { name: { type: string } }
+            broken: { type: string, x-data-classification: { category: PII, masking: { strategy: shuffle } } }
+            parent: { $ref: '#/components/schemas/Dog' }
+            tags: { type: array, items: { type: string } }

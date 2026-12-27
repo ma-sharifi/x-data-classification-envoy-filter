@@ -1,0 +1,135 @@
+openapi: 3.0.3
+info:
+  title: Customer API
+  version: 1.0.0
+  description: Demonstrates x-data-classification. The API returns real data; only the log is redacted.
+paths:
+  /customers:
+    get:
+      operationId: findCustomers
+      parameters:
+        - name: email
+          in: query
+          schema:
+            type: string
+            x-data-classification:
+              category: contact
+              masking: { strategy: tokenize }
+        - name: limit
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Matching customers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Customer' }
+    post:
+      operationId: createCustomer
+      parameters:
+        - name: X-Caller-Email
+          in: header
+          schema:
+            type: string
+            x-data-classification:
+              category: contact
+              masking: { strategy: tokenize }
+        - name: session
+          in: cookie
+          schema:
+            type: string
+            x-data-classification:
+              category: credential
+              sensitivity: restricted
+              masking: { strategy: full }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Customer' }
+      responses:
+        "201":
+          description: The stored customer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+  /customers/{customerId}:
+    get:
+      operationId: getCustomer
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The customer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+components:
+  schemas:
+    Customer:
+      type: object
+      properties:
+        id: { type: string }
+        email:
+          type: string
+          x-data-classification:
+            category: contact
+            sensitivity: confidential
+            masking:
+              strategy: regex
+              pattern: "(^.).*(@.*)$"
+              replacement: "$1***$2"
+        cardNumber:
+          type: string
+          x-data-classification:
+            category: financial
+            sensitivity: restricted
+            masking: { strategy: partial, keep: last-4 }
+        ssn:
+          type: string
+          x-data-classification:
+            category: government-id
+            sensitivity: restricted
+            masking: { strategy: full }
+        password:
+          type: string
+          x-data-classification:
+            category: secret
+            sensitivity: restricted
+            masking: { strategy: remove }
+        phoneNumbers:
+          type: array
+          items:
+            type: string
+            x-data-classification:
+              category: contact
+              masking: { strategy: tokenize }
+        deviceId:
+          type: string
+          x-data-classification:
+            category: PII
+            masking: { strategy: hash }
+        displayName:
+          type: string
+          description: Public, but the declared masking still applies.
+          x-data-classification:
+            category: PII
+            sensitivity: public
+            masking: { strategy: partial, keep: first-4 }
+        fullName:
+          type: string
+          description: Deliberately not annotated, so it is masked by default.
+        address: { $ref: '#/components/schemas/Address' }
+    Address:
+      type: object
+      properties:
+        street:
+          type: string
+          x-data-classification:
+            category: contact
+            masking: { strategy: full }
+        city: { type: string }
