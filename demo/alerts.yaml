@@ -11,4 +11,4 @@ groups:
         expr: increase(envoy_cluster_upstream_cx_destroy_remote{envoy_cluster_name="filter"}[1m]) > 0
         labels: { severity: critical }
         annotations:
-          summary: The classification filter stopped or restarted. Its last calls may not be logged.
+          summary: The classification filter stopped unexpectedly. Its last calls may not be logged.
